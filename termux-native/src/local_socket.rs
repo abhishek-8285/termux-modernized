@@ -7,7 +7,7 @@ use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::sys::{jint, jlong, jobject};
 use jni::JNIEnv;
 use log::{error, warn};
-use std::ffi::CString;
+
 use std::os::unix::io::RawFd;
 use std::ptr;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -27,10 +27,6 @@ fn log_error(msg: &str) {
     error!(target: LOG_TAG, "{}", msg);
 }
 
-/// Log a warning message  
-fn log_warn(msg: &str) {
-    warn!(target: LOG_TAG, "{}", msg);
-}
 
 /// Get JNI title string as Rust Option<String>
 fn get_title(env: &mut JNIEnv, title: &JString) -> Option<String> {
@@ -485,7 +481,7 @@ pub extern "system" fn Java_com_termux_shared_net_socket_local_LocalSocketManage
     }
 
     // Set fields on PeerCred object
-    let class = match env.get_object_class(&peer_cred) {
+    match env.get_object_class(&peer_cred) {
         Ok(c) => c,
         Err(_) => return jni_result_error(&mut env, title_ref, "getPeerCredNative(): Failed to get PeerCred class"),
     };

@@ -119,6 +119,30 @@ public class ShizukuHelper {
         }
     }
 
+    /**
+     * Run a shell command with ADB privileges via Shizuku.
+     * @param command The command to run as an array of strings.
+     * @return The process object if successful, null otherwise.
+     */
+    public static java.lang.Process runShellCommand(String[] command) {
+        if (!isAvailable() || !hasPermission()) {
+            Logger.logWarn(LOG_TAG, "Cannot run shell command: Shizuku not available or permission not granted");
+            return null;
+        }
+
+        try {
+            Logger.logInfo(LOG_TAG, "Running command via Shizuku: " + String.join(" ", command));
+            
+            // Reflection fallback because newProcess is private in some SDK variants
+            java.lang.reflect.Method newProcessMethod = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+            newProcessMethod.setAccessible(true);
+            return (java.lang.Process) newProcessMethod.invoke(null, command, null, null);
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "Failed to run command via Shizuku (reflection): " + e.getMessage());
+            return null;
+        }
+    }
+
     private static void checkPermission() {
         try {
             sPermissionGranted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;

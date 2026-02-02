@@ -8,11 +8,11 @@
 //! - `terminal` - PTY/subprocess management (replaces termux.c)
 //! - `local_socket` - Unix domain socket operations (replaces local-socket.cpp)
 
-// mod bootstrap;
+mod bootstrap;
 mod terminal;
 mod local_socket;
 
-// pub use bootstrap::*;
+pub use bootstrap::*;
 pub use terminal::*;
 pub use local_socket::*;
 
@@ -22,7 +22,7 @@ use log::LevelFilter;
 /// Initialize Android logger for native code
 #[no_mangle]
 pub extern "system" fn JNI_OnLoad(
-    vm: jni::JavaVM,
+    mut _vm: jni::JavaVM,
     _reserved: *mut std::ffi::c_void,
 ) -> jni::sys::jint {
     // Initialize Android logger

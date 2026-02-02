@@ -1,0 +1,23 @@
+[package]
+name = "termux_native"
+version = "0.1.0"
+edition = "2021"
+authors = ["Termux Contributors"]
+description = "Native Rust components for Termux"
+
+[lib]
+crate-type = ["cdylib"]
+name = "termux_native"
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+libc = "0.2"
+log = "0.4"
+android_logger = "0.14"
+
+[profile.release]
+opt-level = "z"     # Optimize for size
+lto = true          # Link-time optimization
+codegen-units = 1   # Better optimization
+panic = "abort"     # Smaller binary
+strip = true        # Strip symbols

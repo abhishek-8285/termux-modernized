@@ -1,0 +1,33 @@
+plugins {
+    id "com.android.library"
+}
+
+android {
+    namespace "com.termux.nativelib"
+    compileSdk 36
+    ndkVersion project.properties.ndkVersion
+
+    defaultConfig {
+        minSdk 21
+        targetSdk 36
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    sourceSets {
+        main {
+            // Use pre-built native libraries from Rust cargo build
+            jniLibs.srcDirs = ["jniLibs"]
+        }
+    }
+}
+
+dependencies {
+}

@@ -2,9 +2,11 @@ buildscript {
     repositories {
         mavenCentral()
         google()
+        gradlePluginPortal()
     }
     dependencies {
         classpath "com.android.tools.build:gradle:8.13.2"
+        classpath "org.mozilla.rust-android-gradle:plugin:0.9.4"
     }
 }
 

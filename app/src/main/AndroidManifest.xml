@@ -5,6 +5,9 @@
     android:sharedUserId="${TERMUX_PACKAGE_NAME}"
     android:sharedUserLabel="@string/shared_user_label">
 
+    <!-- Override Shizuku minSdk (23) to allow build on minSdk 21 -->
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.provider, rikka.shizuku.api, rikka.shizuku.aidl, rikka.shizuku.shared" />
+
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
@@ -168,6 +171,15 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
+
+        <!-- Shizuku provider for system-level control -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <provider
             android:name=".app.TermuxOpenReceiver$ContentProvider"

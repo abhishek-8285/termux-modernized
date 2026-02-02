@@ -37,3 +37,7 @@ local.properties
 .swp
 ehthumbs.db
 Thumbs.db
+
+# Rust build artifacts
+termux-native/target/
+termux-native/jniLibs/

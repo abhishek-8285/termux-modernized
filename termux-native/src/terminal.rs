@@ -65,6 +65,19 @@ fn create_subprocess(
     };
     unsafe { libc::ioctl(ptm, libc::TIOCSWINSZ, &sz) };
 
+    // --- PRE-FORK ALLOCATIONS ---
+    // Prepare raw pointers for the child to avoid ANY allocations or drops in child
+    let cmd_ptr = cmd.as_ptr();
+    let cwd_ptr = cwd.as_ptr();
+    
+    let mut c_argv: Vec<*const libc::c_char> = argv.iter().map(|s| s.as_ptr()).collect();
+    c_argv.push(ptr::null());
+    let c_argv_ptr = c_argv.as_ptr();
+
+    let mut c_envp: Vec<*const libc::c_char> = envp.iter().map(|s| s.as_ptr()).collect();
+    c_envp.push(ptr::null());
+    let c_envp_ptr = c_envp.as_ptr();
+
     // Fork the process
     let pid = unsafe { libc::fork() };
     if pid < 0 {
@@ -75,66 +88,83 @@ fn create_subprocess(
         return Ok((ptm, pid));
     }
 
-    // Child process
-    // Unblock all signals
+    // --- CHILD PROCESS START ---
+    // ABSOLUTELY NO RUST OBJECT DROPS OR ALLOCATIONS HERE.
+    // DONT even use Vec<_> or CString references if possible.
+    
     unsafe {
+        // Unblock all signals
         let mut signals: libc::sigset_t = std::mem::zeroed();
         libc::sigfillset(&mut signals);
         libc::sigprocmask(libc::SIG_UNBLOCK, &signals, ptr::null_mut());
-    }
 
-    // Close master, create new session
-    unsafe { libc::close(ptm) };
-    unsafe { libc::setsid() };
+        // Close master, create new session
+        libc::close(ptm);
+        libc::setsid();
 
-    // Open slave PTY
-    let pts = unsafe { libc::open(devname.as_ptr(), libc::O_RDWR) };
-    if pts < 0 {
-        unsafe { libc::exit(-1) };
-    }
+        // Open slave PTY
+        let pts = libc::open(devname.as_ptr(), libc::O_RDWR);
+        if pts < 0 {
+            libc::_exit(1);
+        }
 
-    // Redirect stdin/stdout/stderr to PTY
-    unsafe {
+        // Redirect stdin/stdout/stderr to PTY
         libc::dup2(pts, 0);
         libc::dup2(pts, 1);
         libc::dup2(pts, 2);
-    }
 
-    // Close all other file descriptors
-    if let Ok(dir) = std::fs::read_dir("/proc/self/fd") {
-        for entry in dir.flatten() {
-            if let Ok(name) = entry.file_name().into_string() {
-                if let Ok(fd) = name.parse::<i32>() {
-                    if fd > 2 {
-                        unsafe { libc::close(fd) };
+        // Close file descriptors using raw libc only
+        let dir = libc::opendir(b"/proc/self/fd\0".as_ptr() as *const libc::c_char);
+        if !dir.is_null() {
+            let dfd = libc::dirfd(dir);
+            loop {
+                let entry = libc::readdir(dir);
+                if entry.is_null() {
+                    break;
+                }
+                
+                // Pure C atoi logic
+                let mut fd: i32 = 0;
+                let mut p = (*entry).d_name.as_ptr();
+                while *p != 0 {
+                    let c = *p;
+                    if c >= 48 && c <= 57 { // '0'-'9'
+                        fd = fd * 10 + (c - 48) as i32;
+                    } else {
+                        fd = -1;
+                        break;
                     }
+                    p = p.add(1);
+                }
+
+                if fd > 2 && fd != dfd {
+                    libc::close(fd);
                 }
             }
+            libc::closedir(dir);
         }
+
+        // Clear and set environment
+        libc::clearenv();
+        let mut eptr = c_envp_ptr;
+        while !(*eptr).is_null() {
+            libc::putenv(*eptr as *mut libc::c_char);
+            eptr = eptr.add(1);
+        }
+
+        // Change to working directory
+        libc::chdir(cwd_ptr);
+
+        // Execute the command
+        libc::execvp(cmd_ptr, c_argv_ptr);
+
+        // If we get here, exec failed. Use abort to avoid standard cleanup.
+        libc::abort();
     }
 
-    // Clear environment and set new variables
-    unsafe { libc::clearenv() };
-    for env_var in envp {
-        unsafe { libc::putenv(env_var.as_ptr() as *mut libc::c_char) };
-    }
-
-    // Change to working directory
-    unsafe { libc::chdir(cwd.as_ptr()) };
-
-    // Build argv for execvp
-    let mut c_argv: Vec<*const libc::c_char> = argv.iter().map(|s| s.as_ptr()).collect();
-    c_argv.push(ptr::null());
-
-    // Execute the command
-    unsafe { libc::execvp(cmd.as_ptr(), c_argv.as_ptr()) };
-
-    // If we get here, exec failed
-    unsafe { libc::_exit(1) };
-
-    // Unreachable but needed for type checking
+    // Unreachable
     #[allow(unreachable_code)]
-    Err("exec failed")
+    Err("unreachable")
 }
 
 /// JNI: Create a subprocess with PTY

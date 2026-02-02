@@ -1,12 +1,13 @@
 package com.termux.terminal;
 
 /**
- * Native methods for creating and managing pseudoterminal subprocesses. C code is in jni/termux.c.
+ * Native methods for creating and managing pseudoterminal subprocesses.
+ * Rust implementation is in termux-native/src/terminal.rs.
  */
 final class JNI {
 
     static {
-        System.loadLibrary("termux");
+        System.loadLibrary("termux_native");
     }
 
     /**

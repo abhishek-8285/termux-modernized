@@ -24,8 +24,8 @@ public class LocalSocketManager {
 
     public static final String LOG_TAG = "LocalSocketManager";
 
-    /** The native JNI local socket library. */
-    protected static String LOCAL_SOCKET_LIBRARY = "local-socket";
+    /** The native JNI local socket library (Rust implementation). */
+    protected static String LOCAL_SOCKET_LIBRARY = "termux_native";
 
     /** Whether {@link #LOCAL_SOCKET_LIBRARY} has been loaded or not. */
     protected static boolean localSocketLibraryLoaded;

@@ -23,11 +23,14 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
 
+import java.io.InputStream;
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -156,8 +159,7 @@ final class TermuxInstaller {
                     final byte[] buffer = new byte[8096];
                     final List<Pair<String, String>> symlinks = new ArrayList<>(50);
 
-                    final byte[] zipBytes = loadZipBytes();
-                    try (ZipInputStream zipInput = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
+                    try (ZipInputStream zipInput = new ZipInputStream(openBootstrapZipStream(activity))) {
                         ZipEntry zipEntry;
                         while ((zipEntry = zipInput.getNextEntry()) != null) {
                             if (zipEntry.getName().equals("SYMLINKS.txt")) {
@@ -220,6 +222,12 @@ final class TermuxInstaller {
 
                     // Recreate env file since termux prefix was wiped earlier
                     TermuxShellEnvironment.writeEnvironmentToFile(activity);
+
+                    // Phase 5 Cleanup: Delete the temporary bootstrap zip to save space
+                    File bootstrapFile = new File(activity.getFilesDir(), "bootstrap.zip");
+                    if (bootstrapFile.exists()) {
+                        bootstrapFile.delete();
+                    }
 
                     activity.runOnUiThread(whenDone);
 
@@ -375,12 +383,58 @@ final class TermuxInstaller {
         return FileUtils.createDirectoryFile(directory.getAbsolutePath());
     }
 
-    public static byte[] loadZipBytes() {
-        // Only load the shared library when necessary to save memory usage.
-        System.loadLibrary("termux_native");
-        return getZip();
+    private static InputStream openBootstrapZipStream(Activity activity) throws Exception {
+        File bootstrapFile = new File(activity.getFilesDir(), "bootstrap.zip");
+        if (!bootstrapFile.exists()) {
+            downloadBootstrap(activity, bootstrapFile);
+        }
+        return new BufferedInputStream(new java.io.FileInputStream(bootstrapFile));
     }
 
+    private static void downloadBootstrap(Activity activity, File targetFile) throws Exception {
+        String arch = "aarch64";
+        if (Build.SUPPORTED_ABIS[0].contains("arm")) {
+            arch = Build.SUPPORTED_ABIS[0].contains("64") ? "aarch64" : "arm";
+        } else if (Build.SUPPORTED_ABIS[0].contains("x86")) {
+            arch = Build.SUPPORTED_ABIS[0].contains("64") ? "x86_64" : "i686";
+        }
+
+        // PHase 6: Developer Sideload Check
+        File sideloadFile = new File("/storage/emulated/0/bootstrap-rust.zip");
+        if (sideloadFile.exists()) {
+            Logger.logInfo(LOG_TAG, "Found sideloaded Rust bootstrap! Copying...");
+            try (java.io.FileInputStream in = new java.io.FileInputStream(sideloadFile);
+                 java.io.FileOutputStream out = new java.io.FileOutputStream(targetFile)) {
+                byte[] buffer = new byte[1024];
+                int length;
+                while ((length = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, length);
+                }
+            }
+            return;
+        }
+
+        String url = "https://github.com/termux/termux-packages/releases/download/bootstrap-2022.04.28-r5+apt-android-7/bootstrap-" + arch + ".zip";
+        Logger.logInfo(LOG_TAG, "Downloading bootstrap from: " + url);
+
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.connect();
+
+        if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+            throw new RuntimeException("Server returned HTTP " + connection.getResponseCode() + " " + connection.getResponseMessage());
+        }
+
+        try (java.io.InputStream input = connection.getInputStream();
+             java.io.OutputStream output = new java.io.FileOutputStream(targetFile)) {
+            byte[] data = new byte[8192];
+            int count;
+            while ((count = input.read(data)) != -1) {
+                output.write(data, 0, count);
+            }
+        }
+    }
+
+    // Native stub for compatibility
     public static native byte[] getZip();
 
 }

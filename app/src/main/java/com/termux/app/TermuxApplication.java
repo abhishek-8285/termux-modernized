@@ -38,6 +38,14 @@ public class TermuxApplication extends Application {
         // Initialize Shizuku for system-level control
         ShizukuHelper.init();
 
+        // Initialize Rust Native Brain 🧠🦀
+        try {
+            TermuxBrain.init();
+            Logger.logInfo(LOG_TAG, "Rust Brain initialized successfully!");
+        } catch (UnsatisfiedLinkError e) {
+            Logger.logError(LOG_TAG, "Failed to load Rust Brain library: " + e.getMessage());
+        }
+
         // Set TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER and TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT
         TermuxBootstrap.setTermuxPackageManagerAndVariant(BuildConfig.TERMUX_PACKAGE_VARIANT);
 

@@ -59,6 +59,11 @@
                         app:tint="?attr/termuxActivityDrawerImageTint" />
                 </LinearLayout>
 
+                <androidx.compose.ui.platform.ComposeView
+                    android:id="@+id/modern_dashboard_compose_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
                 <ListView
                     android:id="@+id/terminal_sessions_list"
                     android:layout_width="match_parent"

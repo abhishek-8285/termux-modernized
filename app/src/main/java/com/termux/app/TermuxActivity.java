@@ -64,6 +64,10 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
+import androidx.compose.ui.platform.ComposeView;
+
+import com.termux.app.ui.DashboardBridge;
+import com.termux.app.api.ShizukuHelper;
 
 import java.util.Arrays;
 
@@ -250,6 +254,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setNewSessionButtonView();
 
         setToggleKeyboardView();
+
+        setModernDashboardView();
 
         registerForContextMenu(mTerminalView);
 
@@ -592,6 +598,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             toggleTerminalToolbar();
             return true;
         });
+    }
+
+    private void setModernDashboardView() {
+        ComposeView dashboardComposeView = findViewById(R.id.modern_dashboard_compose_view);
+        if (dashboardComposeView != null) {
+            int sessionCount = mTermuxService != null ? mTermuxService.getTermuxSessionsSize() : 0;
+            DashboardBridge.setupDashboard(
+                dashboardComposeView,
+                ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission(),
+                sessionCount
+            );
+        }
     }
 
 

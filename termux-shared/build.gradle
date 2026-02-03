@@ -58,11 +58,13 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
+/*
     externalNativeBuild {
         ndkBuild {
             path file('src/main/cpp/Android.mk')
         }
     }
+*/
 
     publishing {
         multipleVariants {

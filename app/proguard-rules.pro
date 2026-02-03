@@ -10,3 +10,8 @@
 -dontobfuscate
 #-renamesourcefileattribute SourceFile
 #-keepattributes SourceFile,LineNumberTable
+
+# Keep Rust Brain JNI Class
+-keep class com.termux.app.TermuxBrain {
+    native <methods>;
+}

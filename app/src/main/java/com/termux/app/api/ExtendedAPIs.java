@@ -143,7 +143,16 @@ public class ExtendedAPIs {
             // Network type requires permission - skip if not granted
             if (ActivityCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) 
                     == PackageManager.PERMISSION_GRANTED) {
-                info.append("\nType: ").append(getNetworkType(tm.getDataNetworkType()));
+                try {
+                    info.append("\nType: ").append(getNetworkType(tm.getDataNetworkType()));
+                } catch (SecurityException e) {
+                    info.append("\nType: (Permission Denied by System)");
+                    Logger.logError(LOG_TAG, "SecurityException despite checkSelfPermission: " + e.getMessage());
+                } catch (Exception e) {
+                    info.append("\nType: Unknown (Error)");
+                }
+            } else {
+                info.append("\nType: (Need READ_PHONE_STATE permission)");
             }
             
             return info.toString();

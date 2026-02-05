@@ -19,10 +19,13 @@ import androidx.core.app.NotificationCompat;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.location.LocationService;
 import com.termux.shared.logger.Logger;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Timer;
+import java.util.TimerTask;
 
 /**
  * Background service that keeps Termux APIs running persistently.
@@ -37,13 +40,74 @@ public class TermuxAPIService extends Service implements SensorEventListener {
     
     private SensorManager sensorManager;
     private Map<Integer, float[]> sensorData = new HashMap<>();
+    
+    private Timer heartbeatTimer;
+    private String lastLocation = "Unknown";
 
     @Override
     public void onCreate() {
         super.onCreate();
         instance = this;
         createNotificationChannel();
-        Logger.logInfo(LOG_TAG, "API Service created");
+        startHeartbeat();
+        Logger.logInfo(LOG_TAG, "API Service created with Heartbeat");
+    }
+
+    private void startHeartbeat() {
+        if (heartbeatTimer != null) heartbeatTimer.cancel();
+        heartbeatTimer = new Timer();
+        heartbeatTimer.scheduleAtFixedRate(new TimerTask() {
+            @Override
+            public void run() {
+                performHeartbeat();
+            }
+        }, 5000, 30000); // Start in 5s, repeat every 30s
+    }
+
+    private void performHeartbeat() {
+        // 1. Get Location (Try GPS/Network first)
+        LocationService.getLocation(this, new LocationService.LocationCallback() {
+            @Override
+            public void onLocationReceived(double lat, double lon, float acc) {
+                lastLocation = String.format("%.6f,%.6f (±%.0fm)", lat, lon, acc);
+                saveHeartbeat();
+            }
+            @Override
+            public void onError(String error) {
+                // 2. Fallback to IP Geolocation if GPS fails (works indoors)
+                Logger.logInfo(LOG_TAG, "GPS failed (" + error + "), trying IP fallback...");
+                LocationService.getLocationByIP(TermuxAPIService.this, new LocationService.LocationCallback() {
+                    @Override
+                    public void onLocationReceived(double lat, double lon, float acc) {
+                        lastLocation = String.format("%.6f,%.6f (IP Fallback)", lat, lon);
+                        saveHeartbeat();
+                    }
+                    @Override
+                    public void onError(String ipError) {
+                        lastLocation = "Location Error: " + error;
+                        saveHeartbeat();
+                    }
+                });
+            }
+        });
+    }
+
+    private void saveHeartbeat() {
+        try {
+            String battery = DeviceAPIs.getBatteryInfo(this);
+            String network = DeviceAPIs.getNetworkInfo(this);
+            
+            java.io.File home = new java.io.File("/data/data/com.termux/files/home");
+            java.io.File file = new java.io.File(home, ".fleet_heartbeat");
+            java.io.FileWriter writer = new java.io.FileWriter(file);
+            writer.write("BATTERY=" + battery + "\n");
+            writer.write("LOCATION=" + lastLocation + "\n");
+            writer.write("NETWORK=" + network + "\n");
+            writer.write("TIMESTAMP=" + System.currentTimeMillis() + "\n");
+            writer.close();
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "Heartbeat save failed: " + e.getMessage());
+        }
     }
 
     @Override
@@ -70,10 +134,11 @@ public class TermuxAPIService extends Service implements SensorEventListener {
     public void onDestroy() {
         isRunning = false;
         instance = null;
+        if (heartbeatTimer != null) heartbeatTimer.cancel();
         writeStatus("STOPPED");
         Logger.logInfo(LOG_TAG, "API Service destroyed");
         
-        // Restart the service if it was killed
+        // Restart the service
         Intent restartIntent = new Intent(this, TermuxAPIService.class);
         restartIntent.putExtra("action", "START");
         startService(restartIntent);
@@ -102,7 +167,7 @@ public class TermuxAPIService extends Service implements SensorEventListener {
             NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
                 "Termux API Service",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_MIN
             );
             channel.setDescription("Background service for Termux APIs");
             channel.setShowBadge(false);
@@ -178,6 +243,16 @@ public class TermuxAPIService extends Service implements SensorEventListener {
     @Override
     public void onSensorChanged(SensorEvent event) {
         sensorData.put(event.sensor.getType(), event.values.clone());
+        
+        // Periodically update a "heartbeat" file for the Kiosk UI
+        if (System.currentTimeMillis() % 10000 < 1000) { // roughly every 10s
+            updateHeartbeat();
+        }
+    }
+
+    private void updateHeartbeat() {
+        // Just call saveHeartbeat which handles everything including location/network
+        saveHeartbeat();
     }
 
     @Override

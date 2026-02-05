@@ -68,6 +68,13 @@ public class RustTestReceiver extends BroadcastReceiver {
                 writeResult(context, ".api_status", result);
                 break;
                 
+            case "FLEET_KIOSK":
+                Intent kioskIntent = new Intent(context, FleetKioskActivity.class);
+                kioskIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(kioskIntent);
+                result = "Launching Fleet Kiosk...";
+                break;
+                
             // ===== LOCATION =====
             case "GPS_GET":
                 Toast.makeText(context, "📍 Acquiring GPS...", Toast.LENGTH_SHORT).show();

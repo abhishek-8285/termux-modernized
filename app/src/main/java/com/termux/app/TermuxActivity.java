@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -283,6 +284,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Send the {@link TermuxConstants#BROADCAST_TERMUX_OPENED} broadcast to notify apps that Termux
         // app has been opened.
         TermuxUtils.sendTermuxOpenedBroadcast(this);
+
+        // SELF-HEALING: Ensure Fleet Dashboard is enabled if it was accidentally disabled
+        try {
+            ComponentName kioskComponent = new ComponentName(this, "com.termux.app.api.FleetKioskActivity");
+            if (getPackageManager().getComponentEnabledSetting(kioskComponent) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                getPackageManager().setComponentEnabledSetting(kioskComponent,
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP);
+                Logger.logInfo(LOG_TAG, "Self-healed: Enabled FleetKioskActivity icon");
+            }
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "Failed to self-heal kiosk visibility: " + e.getMessage());
+        }
     }
 
     @Override
